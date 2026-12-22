@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/
+.env
+
+# Models (downloaded automatically by download_models.py)
+models/*.pt
+models/*.yaml
+
+# Runtime data
+alerts/cheating_alerts.db
+alerts/cheating_alerts.csv
+alerts/screenshots/*
+!alerts/screenshots/.gitkeep
+
+# Build
+build/
+dist/
+*.spec
+.ipynb_checkpoints/
+.DS_Store
