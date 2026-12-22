@@ -28,7 +28,7 @@ ACCENT, ACCENT_H = "#3b82f6", "#2563eb"
 DANGER, DANGER_H = "#ef4444", "#dc2626"
 OK, WARN = "#22c55e", "#f59e0b"
 VIEW_BG = "#050a14"
-FONT = "Segoe UI"
+FONT = "Helvetica Neue" if sys.platform == "darwin" else "Segoe UI"
 
 
 def fmt_time(sec):
@@ -40,7 +40,7 @@ class App:
     def __init__(self, root):
         self.root = root
         root.title(APP_NAME)
-        root.geometry("1380x820")
+        root.geometry(f"{min(1380, root.winfo_screenwidth() - 40)}x{min(820, root.winfo_screenheight() - 90)}")
         root.minsize(1120, 680)
         root.configure(bg=BG)
         self.icon_png, _ = ensure_icon()

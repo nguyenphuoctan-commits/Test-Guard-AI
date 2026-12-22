@@ -1,0 +1,8 @@
+ultralytics==8.3.253
+opencv-python==4.10.0.84
+numpy==1.26.4
+Pillow>=11,<12
+gdown==5.2.0
+lap>=0.5.12
+polars>=1.0,<2
+setuptools<81

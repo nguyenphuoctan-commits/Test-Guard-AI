@@ -1,0 +1,31 @@
+name: Test Guard macOS
+on:
+  push:
+    branches: [codex/test-guard-mac-100]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: aarch64
+          - runner: macos-15-intel
+            arch: x86_64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+      - name: Assemble and check Test Guard
+        run: |
+          uv python install 3.11
+          runtime="$(uv python find --managed-python 3.11)"
+          uv pip install --target packages --python "$runtime" --only-binary :all: -r macos/${{ matrix.arch }}.txt
+          PYTHONPATH=packages "$runtime" macos/build.py ${{ matrix.arch }} "$(dirname "$(dirname "$runtime")")" packages dist
+          "dist/Test Guard.app/Contents/MacOS/TestGuard" --check

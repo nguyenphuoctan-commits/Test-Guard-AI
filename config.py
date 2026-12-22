@@ -1,11 +1,12 @@
 """Central configuration for the Cheating Tracking & Alert System."""
-import json
+import os
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent
 
 # ---------- Models (downloaded automatically from Google Drive) ----------
-MODELS_DIR = BASE_DIR / "models"
+DATA_DIR = Path(os.environ.get("TEST_GUARD_DATA", BASE_DIR))
+MODELS_DIR = DATA_DIR / "models"
 CHEAT_MODEL = MODELS_DIR / "cheat_best.pt"        # fine-tuned YOLOv8s (5 classes)
 PERSON_MODEL = MODELS_DIR / "yolov8n.pt"          # person detector
 TRACKER_YAML = MODELS_DIR / "botsort_reid.yaml"   # BoT-SORT + Re-ID
@@ -17,7 +18,7 @@ DRIVE_FILES = {
 }
 
 # ---------- Local storage ----------
-ALERTS_DIR = BASE_DIR / "alerts"
+ALERTS_DIR = DATA_DIR / "alerts"
 SCREENSHOTS_DIR = ALERTS_DIR / "screenshots"
 PROCESSED_DIR = ALERTS_DIR / "processed"   # annotated output videos
 DB_PATH = ALERTS_DIR / "cheating_alerts.db"
