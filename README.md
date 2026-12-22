@@ -152,7 +152,3 @@ Copy the `models/` and `alerts/` folders next to the generated `.exe`.
 ## 🧰 Tech Stack
 
 Python · Ultralytics YOLOv8 · BoT-SORT (Re-ID) · OpenCV · PyTorch · Tkinter · Pillow · SQLite · Roboflow
-
-## Credits
-
-Test Guard 1.0.0 is based on [Exam Guard](https://github.com/Samira-Hassann/Exam-Guard-AI-Cheating-Detection-Tracking-Alert-System) by Samira-Hassann.
