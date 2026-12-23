@@ -1,7 +1,7 @@
 name: Test Guard macOS
 on:
   push:
-    branches: [codex/test-guard-mac-100]
+    branches: [codex/test-guard-mac-110]
   workflow_dispatch:
 permissions:
   contents: read

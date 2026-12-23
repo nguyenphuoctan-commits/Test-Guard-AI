@@ -95,7 +95,7 @@ class CheatingDetector:
         self.names = [str(self.cheat_model.names[i]) for i in sorted(self.cheat_model.names)]
         self.suspicious = [n for n in self.names if not is_normal(n)]
 
-    def run(self, video_path, on_frame, on_alert, stop_event, show_raw=False, out_path=None):
+    def run(self, video_path, on_frame, on_alert, stop_event, show_raw=False, out_path=None, on_tracks=None):
         """on_frame(frame_bgr, idx, total, stats) / on_alert(dict) are called from this thread.
         If out_path is given the annotated video is written there. Returns the saved path or None."""
         from ultralytics import YOLO
@@ -129,9 +129,16 @@ class CheatingDetector:
                 if pres and pres[0].boxes is not None and pres[0].boxes.id is not None:
                     p_boxes = list(pres[0].boxes.xyxy.cpu().numpy())
                     p_ids = pres[0].boxes.id.int().cpu().tolist()
-                    for tid in p_ids:
+                    first_seen = []
+                    h, w = frame.shape[:2]
+                    for tid, box in zip(p_ids, p_boxes):
                         if tid not in students:
+                            x1, y1, x2, y2 = map(float, box)
+                            first_seen.append((tid, (x1+x2)/(2*w), (y1+y2)/(2*h)))
                             students[tid] = StudentState(self.suspicious, window)
+
+                    if on_tracks and first_seen:
+                        on_tracks(first_seen)
 
                 # --- B. cheating detection ---
                 cres = self.cheat_model.predict(frame, conf=BASE_PREDICT_CONF, imgsz=C.IMG_SIZE, verbose=False)

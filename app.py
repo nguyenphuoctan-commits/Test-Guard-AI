@@ -15,6 +15,7 @@ from PIL import Image, ImageTk
 
 import config as C
 from database import AlertDB
+from roster import read_roster, export_report
 from detector import CheatingDetector
 from icon import ensure_icon
 
@@ -47,6 +48,8 @@ class App:
         self._set_icon()
 
         self.db = AlertDB()
+        self.active_session = next((r[0] for r in self.db.sessions()), 0)
+        self.session = self.active_session if self.active_session or not self.db.list_alerts(-1) else -1
         self.detector = CheatingDetector()
         self.q = queue.Queue()
         self.stop_event = threading.Event()
@@ -174,7 +177,7 @@ class App:
         ttk.Label(hdr, image=self._logo).pack(side="left")
         tf = ttk.Frame(hdr)
         tf.pack(side="left", padx=14)
-        ttk.Label(tf, text=APP_NAME, style="Title.TLabel").pack(anchor="w")
+        ttk.Label(tf, text=f"{APP_NAME}  1.1", style="Title.TLabel").pack(anchor="w")
         ttk.Label(tf, text="AI cheating detection, tracking & alert system", style="Sub.TLabel").pack(anchor="w")
         self.pill = tk.Label(hdr, text="●  Idle", bg=CARD, fg=MUTED, font=(FONT, 10, "bold"), padx=16, pady=7)
         self.pill.pack(side="right")
@@ -274,11 +277,12 @@ class App:
         self.stat_flagged = self._stat_card(stats, 1, "Flagged right now", DANGER)
         self.stat_alerts = self._stat_card(stats, 2, "Alerts this video", WARN)
 
-        card = ttk.Frame(right, style="Card.TFrame", padding=14)
+        self._build_roster(right)
+        self.history_panel = card = ttk.Frame(right, style="Card.TFrame", padding=14)
         card.pack(fill="both", expand=True, pady=(12, 0))
         head = ttk.Frame(card, style="Card.TFrame")
         head.pack(fill="x", pady=(0, 10))
-        ttk.Label(head, text="Alert History", style="H2.TLabel").pack(side="left")
+        ttk.Label(head, text="Events for review", style="H2.TLabel").pack(side="left")
         self.hist_count = ttk.Label(head, text="", style="Muted.TLabel")
         self.hist_count.pack(side="right")
 
@@ -286,12 +290,15 @@ class App:
         wrap.pack(fill="both", expand=True)
         cols = ("id", "time", "student", "behavior", "conf", "vt")
         self.tree = ttk.Treeview(wrap, columns=cols, show="headings", selectmode="browse")
-        for c, t, w in [("id", "#", 38), ("time", "Date / Time", 160), ("student", "Student", 62),
-                        ("behavior", "Behavior", 110), ("conf", "Conf.", 52), ("vt", "Video", 56)]:
+        for c, t, w in [("id", "#", 38), ("time", "Date / Time", 132), ("student", "Student / ID", 155),
+                        ("behavior", "Behavior", 96), ("conf", "Conf.", 52), ("vt", "Video", 56)]:
             self.tree.heading(c, text=t)
-            self.tree.column(c, width=w, anchor="center", stretch=(c == "behavior"))
+            self.tree.column(c, width=w, anchor="center", stretch=(c == "student"))
         sc = ttk.Scrollbar(wrap, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=sc.set)
+        horizontal = ttk.Scrollbar(wrap, orient="horizontal", command=self.tree.xview)
+        self.tree.configure(xscrollcommand=horizontal.set)
+        horizontal.pack(side="bottom", fill="x")
         self.tree.pack(side="left", fill="both", expand=True)
         sc.pack(side="right", fill="y")
         self.tree.tag_configure("odd", background=CARD2)
@@ -302,6 +309,205 @@ class App:
         ttk.Button(btns, text="View Screenshot", style="Accent.TButton", command=self.view_screenshot).pack(side="left")
         ttk.Button(btns, text="Open Folder", style="Ghost.TButton", command=self.open_folder).pack(side="left", padx=8)
         ttk.Button(btns, text="Refresh", style="Ghost.TButton", command=self.refresh_history).pack(side="left")
+
+        self.show_panel(False)
+
+    def _build_roster(self, right):
+        selector = ttk.Frame(right)
+        selector.pack(fill="x", pady=(10, 0))
+        self.session_box = ttk.Combobox(selector, state="readonly", width=24)
+        self.session_box.pack(side="left", fill="x", expand=True)
+        self.session_box.bind("<<ComboboxSelected>>", self.select_session)
+        self._button_style("Small.TButton", CARD2, BORDER, fg=TEXT, pad=(10, 6), bold=False)
+        ttk.Button(selector, text="Export Report", style="Small.TButton",
+                   command=self.export_excel).pack(side="right", padx=(8, 0))
+
+        bar = ttk.Frame(right)
+        bar.pack(fill="x", pady=(8, 0))
+        self.history_tab = ttk.Button(bar, text="Alert History", command=lambda: self.show_panel(False))
+        self.history_tab.pack(side="left")
+        self.student_tab = ttk.Button(bar, text="Student List", command=lambda: self.show_panel(True))
+        self.student_tab.pack(side="left", padx=6)
+        self._button_style("Tab.TButton", ACCENT, ACCENT_H, pad=(10, 6), bold=False)
+        ttk.Button(bar, text="Import Students", style="Small.TButton",
+                   command=self.import_students).pack(side="right")
+        self.student_panel = panel = ttk.Frame(right, style="Card.TFrame", padding=12)
+        self.student_hint = ttk.Label(panel, style="Muted.TLabel", wraplength=475)
+        self.student_hint.pack(fill="x", pady=(0, 8))
+        buttons = ttk.Frame(panel, style="Card.TFrame")
+        buttons.pack(fill="x", side="bottom", pady=(8, 0))
+        ttk.Button(buttons, text="Assign Student", style="Accent.TButton",
+                   command=self.assign_student).pack(side="left")
+        ttk.Button(buttons, text="Unassign", style="Ghost.TButton",
+                   command=self.unassign).pack(side="left", padx=8)
+        table = self.student_tree = ttk.Treeview(panel, columns=("code","name","seat","track","alerts"),
+                                               show="headings", selectmode="browse", height=5)
+        for col, title, width in zip(table["columns"], ["Code","Student","Seat","Track","Alerts"],
+                                    [78,148,137,57,56]):
+            table.heading(col, text=title)
+            table.column(col, width=width, stretch=col in ("name","seat"))
+        scroll = ttk.Scrollbar(panel, command=table.yview)
+        table.configure(yscrollcommand=scroll.set)
+        scroll.pack(side="right", fill="y")
+        table.pack(fill="both", expand=True)
+        table.tag_configure("odd", background=CARD2)
+        table.bind("<Double-1>", lambda e: self.assign_student())
+        self.load_sessions()
+
+    def load_sessions(self):
+        self.sessions = {sid: f"#{sid}   {video}   ·   {started}" for sid, video, started in self.db.sessions()}
+        self.sessions[0] = "Roster for next video"
+        if self.db.list_alerts(-1):
+            self.sessions[-1] = "Earlier alerts • version 1.0"
+        self.session_box["values"] = list(self.sessions.values())
+        self.session_box.current(list(self.sessions).index(self.session))
+        self.refresh_students()
+
+    def select_session(self, event):
+        self.session = list(self.sessions)[self.session_box.current()]
+        self.refresh_students()
+        self.refresh_history()
+        if self.session == -1:
+            self.show_panel(False)
+
+    def show_panel(self, students):
+        self.history_panel.pack_forget()
+        self.student_panel.pack_forget()
+        (self.student_panel if students else self.history_panel).pack(fill="both", expand=True, pady=(8,0))
+        self.history_tab.configure(style="Small.TButton" if students else "Tab.TButton")
+        self.student_tab.configure(style="Tab.TButton" if students else "Small.TButton")
+
+    def refresh_students(self):
+        tree = self.student_tree
+        selected = tree.selection()
+        tree.delete(*tree.get_children())
+        students = self.db.students(self.session)
+        self.student_tab.configure(text=f"Student List ({len(students)})")
+        for n, s in enumerate(students):
+            tree.insert("", "end", iid=s["code"], tags=("odd",) if n%2 else (),
+                        values=(s["code"], s["name"], s["seat"], s["track"] or "—", s["alerts"]))
+        if selected and tree.exists(selected[0]):
+            tree.selection_set(selected[0])
+        assigned = sum(s["track"] is not None for s in students)
+        hint = f"{assigned} of {len(students)} assigned  •  Select a student and match the track by seat."
+        if self.session == -1:
+            hint = "Version 1.0 alerts have no session information. Select another session to assign students."
+        elif not students:
+            hint = "Import CSV or Excel (.xlsx) with Student ID, Name and optional Seat."
+        elif not self.session:
+            hint = "Ready for the next video. Upload a video to assign tracks."
+        self.student_hint.configure(text=hint)
+
+    def import_students(self):
+        path = filedialog.askopenfilename(title="Import Students", filetypes=[
+            ("Student lists", "*.csv *.xlsx"), ("CSV", "*.csv"), ("Excel", "*.xlsx")])
+        if not path:
+            return
+        try:
+            students = read_roster(path)
+            target = self.session if self.session >= 0 else 0
+            if target:
+                choice = messagebox.askyesnocancel("Import Students",
+                    f"Apply {len(students)} students to {self.sessions[target]}?\n\n"
+                    "Yes — replace this session’s roster and clear its assignments.\n"
+                    "No — prepare a roster for the next upload only.")
+                if choice is None:
+                    return
+                if not choice:
+                    target = 0
+            if not target and self.db.students(0) and not messagebox.askyesno(
+                    "Import Students", "Replace the prepared roster for the next video?"):
+                return
+            self.db.replace_students(target, students)
+            self.session = target
+            self.load_sessions()
+            self.refresh_history()
+            self.show_panel(True)
+            self.status.set(f"Imported {len(students)} students")
+        except Exception as exc:
+            messagebox.showerror("Import Students", str(exc))
+
+    def selected_code(self):
+        choice = self.student_tree.selection()
+        if not choice:
+            messagebox.showinfo("Student List", "Select a student first.")
+            return None
+        return choice[0]
+
+    def set_track(self, code, track):
+        self.db.assign(self.session, code, track)
+        self.refresh_students()
+        self.refresh_history()
+        self.status.set(f"{code}  •  Track {track}" if track else f"{code} unassigned")
+
+    def unassign(self):
+        code = self.selected_code()
+        if code:
+            self.set_track(code, None)
+
+    def assign_student(self):
+        code = self.selected_code()
+        if not code:
+            return
+        tracks = self.db.tracks(self.session)
+        if not tracks:
+            messagebox.showinfo("Assign Student", "Upload a video and wait for the first tracked person.")
+            return
+        students = self.db.students(self.session)
+        student = next(s for s in students if s["code"] == code)
+        taken = {s["track"]:s["code"] for s in students if s["track"] is not None}
+        win = tk.Toplevel(self.root)
+        win.title("Assign Student")
+        win.configure(bg=BG, padx=18, pady=18)
+        win.transient(self.root)
+        ttk.Label(win, text=f"{code}   {student['name']}", style="Title.TLabel").pack(anchor="w")
+        ttk.Label(win, text=f"Seat: {student['seat'] or '—'}     •     {self.sessions[self.session]}",
+                  wraplength=580).pack(anchor="w", pady=6)
+        ttk.Label(win, text="First position in the video  •  Blue = available, gray = already assigned",
+                  style="Sub.TLabel").pack(anchor="w")
+        board = tk.Canvas(win, width=580, height=310, bg=VIEW_BG, highlightthickness=0)
+        board.pack(pady=10)
+        for x in range(1,4):
+            board.create_line(x*145, 0, x*145, 310, fill=CARD)
+            board.create_line(0, x*77, 580, x*77, fill=CARD)
+        options = {}
+        for tid,x,y in tracks:
+            owner = taken.get(tid)
+            options[tid] = f"ID {tid}  •  x {x:.0%}, y {y:.0%}" + (f"  •  {owner}" if owner else "")
+        combo = ttk.Combobox(win, state="readonly", width=38, values=list(options.values()))
+        combo.pack(side="left")
+        if student["track"] in options:
+            combo.set(options[student["track"]])
+        for tid,x,y in tracks:
+            px, py = 24 + x*532, 18 + y*274
+            color = OK if taken.get(tid) == code else (CARD2 if tid in taken else ACCENT)
+            tag = f"track{tid}"
+            board.create_oval(px-17,py-17,px+17,py+17,fill=color,outline="",tags=tag)
+            board.create_text(px,py,text=str(tid),fill="white",tags=tag)
+            board.tag_bind(tag, "<Button-1>", lambda e, t=tid: combo.set(options[t]))
+        def save():
+            if combo.current() < 0:
+                messagebox.showinfo("Track", "Choose a numbered position or track ID.", parent=win)
+                return
+            tid = list(options)[combo.current()]
+            if tid in taken and taken[tid] != code:
+                messagebox.showerror("Track in use", f"Unassign {taken[tid]} first.", parent=win)
+                return
+            self.set_track(code, tid)
+            win.destroy()
+        ttk.Button(win, text="Save assignment", style="Accent.TButton", command=save).pack(side="right")
+        win.grab_set()
+
+    def export_excel(self):
+        sid = self.session
+        path = filedialog.asksaveasfilename(title="Export Report", defaultextension=".xlsx",
+            initialfile=f"Test-Guard-{sid}.xlsx", filetypes=[("Excel", "*.xlsx")])
+        if path:
+            try:
+                export_report(path, self.db.students(sid), self.db.list_alerts(sid), self.sessions[sid])
+                self.status.set(f"Saved {Path(path).name}")
+            except Exception as exc:
+                messagebox.showerror("Export Report", str(exc))
 
     # ---------------------------------------------------------------- helpers
     def set_pill(self, text, color):
@@ -346,6 +552,13 @@ class App:
 
     def start_processing(self, path):
         self.close_playback()
+        previous = max(0, self.session)
+        if previous and self.db.students(0) and messagebox.askyesno(
+                "Student List", "Use the prepared roster for this video instead of the selected session’s list?"):
+            previous = 0
+        self.session = self.active_session = self.db.start_session(Path(path).name, previous)
+        self.load_sessions()
+        self.refresh_history()
         self.stop_event = threading.Event()
         self._run_mode = self.mode.get()
         self._frame = None
@@ -386,7 +599,8 @@ class App:
             out = C.PROCESSED_DIR / f"{Path(path).stem}_processed_{datetime.now():%Y%m%d_%H%M%S}.mp4"
             saved = self.detector.run(
                 path, lambda f, i, t, s: self._on_frame(f, i, t, s, mode),
-                self._on_alert, self.stop_event, raw, str(out))
+                self._on_alert, self.stop_event, raw, str(out),
+                on_tracks=lambda tracks: self.db.save_tracks(self.active_session, tracks))
             self.q.put(("done", saved))
         except Exception as e:
             self.q.put(("error", str(e)))
@@ -396,6 +610,7 @@ class App:
             self.q.put(("frame", (frame if mode == "live" else None, idx, total, stats)))
 
     def _on_alert(self, info):
+        info["session"] = self.active_session
         info["id"] = self.db.add_alert(**info)
         self.q.put(("alert", info))
 
@@ -572,6 +787,7 @@ class App:
         self.alert_count += 1
         self.stat_alerts.config(text=str(self.alert_count))
         self.refresh_history()
+        self.refresh_students()
         self.show_toast(info)
 
     def show_toast(self, info):
@@ -583,10 +799,12 @@ class App:
         t.configure(bg=DANGER)
         inner = tk.Frame(t, bg=CARD)
         inner.pack(fill="both", expand=True, padx=(6, 0))
-        tk.Label(inner, text="⚠  Cheating Alert Detected", bg=CARD, fg="white",
+        tk.Label(inner, text="⚠  Review video event", bg=CARD, fg="white",
                  font=(FONT, 12, "bold"), anchor="w").pack(fill="x", padx=16, pady=(14, 6))
+        name = next((r["name"] for r in self.db.students(info["session"])
+                     if r["track"] == info["student_id"]), "Unassigned")
         lines = [f"Behavior: {info['behavior']} detected",
-                 f"Student ID: {info['student_id']}   •   Confidence: {info['confidence']:.0%}",
+                 f"{name}  •  ID: {info['student_id']}   •   Confidence: {info['confidence']:.0%}",
                  f"Time: {info['clock']}"]
         for ln in lines:
             tk.Label(inner, text=ln, bg=CARD, fg=TEXT, font=(FONT, 10), anchor="w").pack(fill="x", padx=16)
@@ -606,10 +824,10 @@ class App:
     def refresh_history(self):
         self.tree.delete(*self.tree.get_children())
         self.rows = {}
-        alerts = self.db.list_alerts()
+        alerts = self.db.list_alerts(self.session)
         for n, r in enumerate(alerts):
             iid = self.tree.insert("", "end", tags=("odd",) if n % 2 else (), values=(
-                r["id"], r["event_time"], r["student_id"], r["behavior"],
+                r["id"], r["event_time"], f"{r['name'] or 'Unassigned'} · {r['student_id']}", r["behavior"],
                 f"{r['confidence']:.2f}", r["video_time"] or "-"))
             self.rows[iid] = r
         self.hist_count.config(text=f"{len(alerts)} total")
@@ -629,7 +847,7 @@ class App:
             messagebox.showerror("Missing", "Screenshot file not found.")
             return
         win = tk.Toplevel(self.root)
-        win.title(f"Alert #{r['id']}  -  Student {r['student_id']}  -  {r['behavior']}")
+        win.title(f"Alert #{r['id']}  -  {r['name'] or 'Unassigned'} · ID {r['student_id']}  -  {r['behavior']}")
         win.configure(bg=BG)
         img = Image.open(r["screenshot_path"])
         img.thumbnail((1100, 720))

@@ -2,7 +2,16 @@
 
 **Author/Developer:** Samuel Nguyen
 
-**Version:** 1.0.0
+**Version:** 1.1.0
+
+### Student review on macOS
+
+1. Select **Import Students** and open a UTF-8 CSV or the first sheet of an XLSX workbook. Use columns **Student ID**, **Name** and optional **Seat**. Store IDs with leading zeros as text. A prepared roster is used on the next upload.
+2. Upload the video. A new session copies the selected roster without track assignments. Choose the session above **Student List** to review an earlier run.
+3. Select a student and click **Assign Student**. Match the numbered first position to the track shown in the video, then save. Use the dropdown for overlapping positions. **Unassign** removes a match. Assignments apply to the entire session, so check for tracking errors before using a name.
+4. Review **Alert History** and screenshots. Alerts are predictions requiring human review. **Export Report** saves the selected session as two worksheets, Students and Alerts. Earlier 1.0 alerts remain separate with no assigned names.
+
+Keep reports private. The roster, history and captured images are stored locally under `~/Library/Application Support/Test Guard` on macOS.
 
 A desktop application that **tracks every student in an exam video, detects cheating behavior, turns the student's box red, takes a screenshot, stores the incident in a database, and shows an instant alert.**
 
