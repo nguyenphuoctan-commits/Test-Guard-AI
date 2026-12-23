@@ -18,18 +18,19 @@ from database import AlertDB
 from roster import read_roster, export_report
 from detector import CheatingDetector
 from icon import ensure_icon
+from education import badge, study_art
 
 APP_NAME = "Test Guard"
 __author__ = "Samuel Nguyen"
 
 # ---------- Theme ----------
-BG, CARD, CARD2, BORDER = "#0b1220", "#162033", "#1f2b42", "#2d3b57"
-TEXT, MUTED = "#e5e9f0", "#8a97b1"
-ACCENT, ACCENT_H = "#3b82f6", "#2563eb"
-DANGER, DANGER_H = "#ef4444", "#dc2626"
-OK, WARN = "#22c55e", "#f59e0b"
+BG, CARD, CARD2, BORDER = "#F1F5F8", "#FFFFFF", "#EAF0F5", "#CDDAE4"
+TEXT, MUTED = "#193552", "#516981"
+ACCENT, ACCENT_H = "#08796F", "#055F58"
+DANGER, DANGER_H = "#BA4051", "#983447"
+OK, WARN = "#067161", "#995702"
 VIEW_BG = "#050a14"
-FONT = "Helvetica Neue" if sys.platform == "darwin" else "Segoe UI"
+FONT = "Helvetica Neue" if sys.platform == "darwin" else ("Segoe UI" if sys.platform == "win32" else "DejaVu Sans")
 
 
 def fmt_time(sec):
@@ -60,8 +61,8 @@ class App:
         # canvas state
         self._frame = None
         self._photo = None
-        self._canvas_title = "Upload an exam video to begin"
-        self._canvas_sub = "Choose a mode, click Upload Video, and the system will track students and flag cheating."
+        self._canvas_title = "Start an exam review"
+        self._canvas_sub = "Select a classroom video to track students and review activity."
 
         # run state
         self.mode = tk.StringVar(value="live")
@@ -97,10 +98,10 @@ class App:
         except Exception as e:
             print("Icon error:", e)
 
-    def _button_style(self, name, bg, hover, fg="white", pad=(18, 9), bold=True):
+    def _button_style(self, name, bg, hover, fg="white", pad=(12, 8), bold=True):
         s = self.style
         s.configure(name, background=bg, foreground=fg, borderwidth=0, focusthickness=0,
-                    focuscolor=bg, bordercolor=bg, lightcolor=bg, darkcolor=bg, padding=pad,
+                    focuscolor=fg, bordercolor=bg, lightcolor=bg, darkcolor=bg, padding=pad,
                     font=(FONT, 10, "bold" if bold else "normal"))
         s.map(name,
               background=[("disabled", CARD2), ("active", hover)],
@@ -118,22 +119,22 @@ class App:
         s.configure("TLabel", background=BG, foreground=TEXT)
         s.configure("Card.TLabel", background=CARD, foreground=TEXT)
         s.configure("Muted.TLabel", background=CARD, foreground=MUTED, font=(FONT, 9))
-        s.configure("Title.TLabel", background=BG, font=(FONT, 17, "bold"))
+        s.configure("Title.TLabel", background=CARD, font=(FONT, 17, "bold"))
         s.configure("Sub.TLabel", background=BG, foreground=MUTED, font=(FONT, 9))
         s.configure("H2.TLabel", background=CARD, font=(FONT, 12, "bold"))
 
         self._button_style("Accent.TButton", ACCENT, ACCENT_H)
         self._button_style("Danger.TButton", DANGER, DANGER_H)
-        self._button_style("Ghost.TButton", CARD2, BORDER, fg=TEXT, pad=(14, 8), bold=False)
+        self._button_style("Ghost.TButton", CARD2, BORDER, fg=TEXT, pad=(10, 8), bold=False)
 
         s.configure("Seg.Toolbutton", background=CARD2, foreground=MUTED, padding=(14, 8),
                     borderwidth=0, focusthickness=0, font=(FONT, 10, "bold"))
         s.map("Seg.Toolbutton",
               background=[("disabled", CARD2), ("selected", ACCENT), ("active", BORDER)],
-              foreground=[("disabled", BORDER), ("selected", "white"), ("active", TEXT)])
+              foreground=[("disabled", MUTED), ("selected", "white"), ("active", TEXT)])
 
         s.configure("Card.TCheckbutton", background=CARD, foreground=TEXT, focuscolor=CARD)
-        s.configure("Card.TCheckbutton", indicatorbackground=CARD2, indicatorforeground="white")
+        s.configure("Card.TCheckbutton", indicatorbackground=CARD2, indicatorforeground=TEXT)
         s.map("Card.TCheckbutton", background=[("active", CARD)], indicatorcolor=[("selected", ACCENT)],
               indicatorbackground=[("selected", ACCENT)])
 
@@ -156,6 +157,9 @@ class App:
         s.configure("Vertical.TScrollbar", background=CARD2, troughcolor=CARD, bordercolor=CARD,
                     arrowcolor=MUTED, lightcolor=CARD2, darkcolor=CARD2, gripcount=0)
         s.map("Vertical.TScrollbar", background=[("active", BORDER)])
+        s.configure("Horizontal.TScrollbar", background=CARD2, troughcolor=CARD, bordercolor=CARD,
+                    arrowcolor=MUTED, lightcolor=CARD2, darkcolor=CARD2, gripcount=0)
+        s.map("Horizontal.TScrollbar", background=[("active", BORDER)])
 
         s.configure("TCombobox", fieldbackground=CARD2, background=CARD2, foreground=TEXT,
                     arrowcolor=TEXT, bordercolor=CARD2, lightcolor=CARD2, darkcolor=CARD2,
@@ -170,30 +174,30 @@ class App:
         root = self.root
 
         # ----- header
-        hdr = ttk.Frame(root, padding=(24, 16, 24, 8))
+        hdr = ttk.Frame(root, padding=(22, 13, 22, 12), style="Card.TFrame")
         hdr.pack(fill="x")
         logo = Image.open(self.icon_png).resize((44, 44), Image.LANCZOS)
         self._logo = ImageTk.PhotoImage(logo)
-        ttk.Label(hdr, image=self._logo).pack(side="left")
-        tf = ttk.Frame(hdr)
+        ttk.Label(hdr, image=self._logo, style="Card.TLabel").pack(side="left")
+        tf = ttk.Frame(hdr, style="Card.TFrame")
         tf.pack(side="left", padx=14)
-        ttk.Label(tf, text=f"{APP_NAME}  1.1", style="Title.TLabel").pack(anchor="w")
-        ttk.Label(tf, text="AI cheating detection, tracking & alert system", style="Sub.TLabel").pack(anchor="w")
-        self.pill = tk.Label(hdr, text="●  Idle", bg=CARD, fg=MUTED, font=(FONT, 10, "bold"), padx=16, pady=7)
+        ttk.Label(tf, text=APP_NAME, style="Title.TLabel").pack(anchor="w")
+        ttk.Label(tf, text="Exam monitoring  /  Classroom review", style="Muted.TLabel").pack(anchor="w")
+        self.pill = tk.Label(hdr, text="●  Ready", bg="#E2F6F0", fg=ACCENT, font=(FONT, 10, "bold"), padx=16, pady=7)
         self.pill.pack(side="right")
-        ttk.Label(hdr, text=f"Author/Developer: {__author__}", style="Sub.TLabel").pack(
+        ttk.Label(hdr, text=f"v1.1.1   •   Author/Developer: {__author__}", style="Muted.TLabel").pack(
             side="right", padx=16
         )
 
         # ----- toolbar
-        bar = ttk.Frame(root, style="Card.TFrame", padding=(14, 12))
-        bar.pack(fill="x", padx=24, pady=(4, 0))
+        bar = ttk.Frame(root, style="Card.TFrame", padding=(14, 10))
+        bar.pack(fill="x", padx=24, pady=(12, 0))
         self.btn_upload = ttk.Button(bar, text="Upload Video", style="Accent.TButton", command=self.upload_video)
         self.btn_upload.pack(side="left")
         self.btn_stop = ttk.Button(bar, text="Stop", style="Danger.TButton", command=self.stop, state="disabled")
         self.btn_stop.pack(side="left", padx=(8, 0))
 
-        ttk.Label(bar, text="MODE", style="Muted.TLabel").pack(side="left", padx=(28, 8))
+        ttk.Label(bar, text="Review mode", style="Muted.TLabel").pack(side="left", padx=(28, 8))
         seg = ttk.Frame(bar, style="Card.TFrame")
         seg.pack(side="left")
         self.seg_buttons = [
@@ -209,8 +213,8 @@ class App:
         # ----- body
         body = ttk.Frame(root)
         body.pack(fill="both", expand=True, padx=24, pady=14)
-        body.columnconfigure(0, weight=3)
-        body.columnconfigure(1, weight=2, minsize=560)
+        body.columnconfigure(0, weight=1)
+        body.columnconfigure(1, weight=0, minsize=548)
         body.rowconfigure(0, weight=1)
 
         left = ttk.Frame(body, style="Card.TFrame", padding=12)
@@ -229,14 +233,20 @@ class App:
         tk.Label(sb, text=self.db.status, bg=CARD, fg=MUTED, font=(FONT, 9), padx=16).pack(side="right")
 
     def _build_left(self, left):
-        self.canvas = tk.Canvas(left, bg=VIEW_BG, highlightthickness=0, width=640, height=400)
+        heading = ttk.Frame(left, style="Card.TFrame")
+        heading.pack(fill="x", pady=(0, 10))
+        ttk.Label(heading, text="Exam video", style="H2.TLabel").pack(side="left")
+        ttk.Label(heading, text="Classroom view", style="Muted.TLabel").pack(side="right")
+        self.art = ImageTk.PhotoImage(study_art())
+        self.canvas = tk.Canvas(left, bg=VIEW_BG, highlightthickness=0, width=1, height=1)
         self.canvas.pack(fill="both", expand=True)
+        self.canvas.bind("<Button-1>", self._choose_video)
         self.canvas.bind("<Configure>", lambda e: self._render())
 
         # playback controls
         pb = ttk.Frame(left, style="Card.TFrame")
         pb.pack(fill="x", pady=(12, 0))
-        self.btn_play = ttk.Button(pb, text="▶  Play", style="Ghost.TButton", width=12,
+        self.btn_play = ttk.Button(pb, text="▶  Play", style="Ghost.TButton", width=8,
                                    command=self.toggle_play, state="disabled")
         self.btn_play.pack(side="left")
         self.seek = ttk.Scale(pb, from_=0, to=1, orient="horizontal", style="Seek.Horizontal.TScale",
@@ -262,20 +272,27 @@ class App:
         self.progress.pack(fill="x", pady=(6, 0))
 
     def _stat_card(self, parent, col, caption, color):
-        f = tk.Frame(parent, bg=CARD, padx=16, pady=12)
+        tint = ("#DDF5EE", "#FDE8EB", "#FFF0D5")[col]
+        f = tk.Frame(parent, bg=tint, padx=12, pady=10)
         f.grid(row=0, column=col, sticky="nsew", padx=(0 if col == 0 else 10, 0))
         parent.columnconfigure(col, weight=1, uniform="stat")
-        val = tk.Label(f, text="0", bg=CARD, fg=color, font=(FONT, 24, "bold"), anchor="w")
-        val.pack(fill="x")
-        tk.Label(f, text=caption, bg=CARD, fg=MUTED, font=(FONT, 9), anchor="w").pack(fill="x")
+        line = tk.Frame(f, bg=tint)
+        line.pack(fill="x")
+        symbol = tk.Label(line, bg=tint)
+        symbol.image = ImageTk.PhotoImage(badge(col, color))
+        symbol.configure(image=symbol.image)
+        symbol.pack(side="right")
+        val = tk.Label(line, text="0", bg=tint, fg=color, font=(FONT, 21, "bold"))
+        val.pack(side="left")
+        tk.Label(f, text=caption, bg=tint, fg=TEXT, font=(FONT, 9), anchor="w").pack(fill="x")
         return val
 
     def _build_right(self, right):
         stats = ttk.Frame(right)
         stats.pack(fill="x")
         self.stat_students = self._stat_card(stats, 0, "Students tracked", ACCENT)
-        self.stat_flagged = self._stat_card(stats, 1, "Flagged right now", DANGER)
-        self.stat_alerts = self._stat_card(stats, 2, "Alerts this video", WARN)
+        self.stat_flagged = self._stat_card(stats, 1, "Flagged now", DANGER)
+        self.stat_alerts = self._stat_card(stats, 2, "Video alerts", WARN)
 
         self._build_roster(right)
         self.history_panel = card = ttk.Frame(right, style="Card.TFrame", padding=14)
@@ -289,7 +306,7 @@ class App:
         wrap = ttk.Frame(card, style="Card.TFrame")
         wrap.pack(fill="both", expand=True)
         cols = ("id", "time", "student", "behavior", "conf", "vt")
-        self.tree = ttk.Treeview(wrap, columns=cols, show="headings", selectmode="browse")
+        self.tree = ttk.Treeview(wrap, columns=cols, show="headings", selectmode="browse", height=3)
         for c, t, w in [("id", "#", 38), ("time", "Date / Time", 132), ("student", "Student / ID", 155),
                         ("behavior", "Behavior", 96), ("conf", "Conf.", 52), ("vt", "Video", 56)]:
             self.tree.heading(c, text=t)
@@ -301,6 +318,10 @@ class App:
         horizontal.pack(side="bottom", fill="x")
         self.tree.pack(side="left", fill="both", expand=True)
         sc.pack(side="right", fill="y")
+        self.empty = tk.Label(wrap, text="No events to review", bg=CARD, fg=MUTED,
+                              font=(FONT, 11, "bold"), compound="top", pady=8)
+        self.empty.image = ImageTk.PhotoImage(badge(3, ACCENT))
+        self.empty.configure(image=self.empty.image)
         self.tree.tag_configure("odd", background=CARD2)
         self.tree.bind("<Double-1>", lambda e: self.view_screenshot())
 
@@ -318,7 +339,7 @@ class App:
         self.session_box = ttk.Combobox(selector, state="readonly", width=24)
         self.session_box.pack(side="left", fill="x", expand=True)
         self.session_box.bind("<<ComboboxSelected>>", self.select_session)
-        self._button_style("Small.TButton", CARD2, BORDER, fg=TEXT, pad=(10, 6), bold=False)
+        self._button_style("Small.TButton", CARD, BORDER, fg=TEXT, pad=(10, 6), bold=False)
         ttk.Button(selector, text="Export Report", style="Small.TButton",
                    command=self.export_excel).pack(side="right", padx=(8, 0))
 
@@ -351,8 +372,18 @@ class App:
         scroll.pack(side="right", fill="y")
         table.pack(fill="both", expand=True)
         table.tag_configure("odd", background=CARD2)
+        table.bind("<<TreeviewSelect>>", self._show_student_details)
         table.bind("<Double-1>", lambda e: self.assign_student())
         self.load_sessions()
+
+    def _show_student_details(self, event=None):
+        selected = self.student_tree.selection()
+        if selected:
+            values = self.student_tree.item(selected[0], "values")
+            text = "   •   ".join(str(value) for value in values[:3] if value)
+        else:
+            text = self.roster_hint
+        self.student_hint.configure(text=text)
 
     def load_sessions(self):
         self.sessions = {sid: f"#{sid}   {video}   ·   {started}" for sid, video, started in self.db.sessions()}
@@ -396,7 +427,8 @@ class App:
             hint = "Import CSV or Excel (.xlsx) with Student ID, Name and optional Seat."
         elif not self.session:
             hint = "Ready for the next video. Upload a video to assign tracks."
-        self.student_hint.configure(text=hint)
+        self.roster_hint = hint
+        self._show_student_details()
 
     def import_students(self):
         path = filedialog.askopenfilename(title="Import Students", filetypes=[
@@ -458,14 +490,14 @@ class App:
         taken = {s["track"]:s["code"] for s in students if s["track"] is not None}
         win = tk.Toplevel(self.root)
         win.title("Assign Student")
-        win.configure(bg=BG, padx=18, pady=18)
+        win.configure(bg=CARD, padx=18, pady=18)
         win.transient(self.root)
         ttk.Label(win, text=f"{code}   {student['name']}", style="Title.TLabel").pack(anchor="w")
         ttk.Label(win, text=f"Seat: {student['seat'] or '—'}     •     {self.sessions[self.session]}",
-                  wraplength=580).pack(anchor="w", pady=6)
-        ttk.Label(win, text="First position in the video  •  Blue = available, gray = already assigned",
-                  style="Sub.TLabel").pack(anchor="w")
-        board = tk.Canvas(win, width=580, height=310, bg=VIEW_BG, highlightthickness=0)
+                  style="Card.TLabel", wraplength=580).pack(anchor="w", pady=6)
+        ttk.Label(win, text="First position in the video  •  Teal = available, blue = current, gray = assigned",
+                  style="Muted.TLabel").pack(anchor="w")
+        board = tk.Canvas(win, width=580, height=310, bg=CARD2, highlightthickness=0)
         board.pack(pady=10)
         for x in range(1,4):
             board.create_line(x*145, 0, x*145, 310, fill=CARD)
@@ -480,7 +512,7 @@ class App:
             combo.set(options[student["track"]])
         for tid,x,y in tracks:
             px, py = 24 + x*532, 18 + y*274
-            color = OK if taken.get(tid) == code else (CARD2 if tid in taken else ACCENT)
+            color = "#285DB3" if taken.get(tid) == code else (MUTED if tid in taken else ACCENT)
             tag = f"track{tid}"
             board.create_oval(px-17,py-17,px+17,py+17,fill=color,outline="",tags=tag)
             board.create_text(px,py,text=str(tid),fill="white",tags=tag)
@@ -511,13 +543,19 @@ class App:
 
     # ---------------------------------------------------------------- helpers
     def set_pill(self, text, color):
-        self.pill.config(text=f"●  {text}", fg=color)
+        self.pill.config(text=f"●  {text}", fg=color, bg=CARD2)
+
+    def _choose_video(self, event):
+        if self._frame is None and not self.btn_upload.instate(["disabled"]):
+            self.btn_upload.invoke()
 
     def _render(self):
         c = self.canvas
         c.delete("all")
         w, h = max(c.winfo_width(), 2), max(c.winfo_height(), 2)
         if self._frame is not None:
+            if c.cget("background") != VIEW_BG:
+                c.configure(bg=VIEW_BG, cursor="")
             fh, fw = self._frame.shape[:2]
             s = min(w / fw, h / fh)
             nw, nh = max(1, int(fw * s)), max(1, int(fh * s))
@@ -525,14 +563,20 @@ class App:
             self._photo = ImageTk.PhotoImage(Image.fromarray(rgb))
             c.create_image(w // 2, h // 2, image=self._photo)
         else:
-            self._big_logo = getattr(self, "_big_logo", None) or ImageTk.PhotoImage(
-                Image.open(self.icon_png).resize((88, 88), Image.LANCZOS))
-            c.create_image(w // 2, h // 2 - 60, image=self._big_logo)
-            c.create_text(w // 2, h // 2 + 10, text=self._canvas_title, fill=TEXT, font=(FONT, 17, "bold"))
-            c.create_text(w // 2, h // 2 + 44, text=self._canvas_sub, fill=MUTED, font=(FONT, 10),
-                          width=max(w - 80, 200), justify="center")
+            c.configure(bg="#E7F7F3", cursor="" if self.btn_upload.instate(["disabled"]) else "hand2")
+            for x in range(12, w, 28):
+                for y in range(12, h, 28):
+                    c.create_oval(x,y,x+2,y+2,fill="#C8E7DF",outline="")
+            mid = h // 2
+            if h >= 265:
+                c.create_image(w // 2, mid - 46, image=self.art)
+                mid += 49
+            c.create_text(w // 2, mid, text=self._canvas_title, fill=TEXT, font=(FONT, 17, "bold"))
+            c.create_text(w // 2, mid + 24, anchor="n", text=self._canvas_sub, fill=MUTED,
+                          font=(FONT, 10), width=max(w - 62, 200), justify="center")
 
     def _set_busy(self, busy):
+        self.canvas.configure(cursor="" if busy or self._frame is not None else "hand2")
         self.btn_upload.config(state="disabled" if busy else "normal")
         self.btn_stop.config(state="normal" if busy else "disabled")
         for b in self.seg_buttons:
@@ -799,7 +843,7 @@ class App:
         t.configure(bg=DANGER)
         inner = tk.Frame(t, bg=CARD)
         inner.pack(fill="both", expand=True, padx=(6, 0))
-        tk.Label(inner, text="⚠  Review video event", bg=CARD, fg="white",
+        tk.Label(inner, text="⚠  Review video event", bg=CARD, fg=DANGER,
                  font=(FONT, 12, "bold"), anchor="w").pack(fill="x", padx=16, pady=(14, 6))
         name = next((r["name"] for r in self.db.students(info["session"])
                      if r["track"] == info["student_id"]), "Unassigned")
@@ -831,6 +875,10 @@ class App:
                 f"{r['confidence']:.2f}", r["video_time"] or "-"))
             self.rows[iid] = r
         self.hist_count.config(text=f"{len(alerts)} total")
+        if alerts:
+            self.empty.place_forget()
+        else:
+            self.empty.place(relx=.5, rely=.55, anchor="center")
 
     def _selected(self):
         sel = self.tree.selection()

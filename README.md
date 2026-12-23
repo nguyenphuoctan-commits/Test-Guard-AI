@@ -2,7 +2,9 @@
 
 **Author/Developer:** Samuel Nguyen
 
-**Version:** 1.1.0
+**Version:** 1.1.1
+
+The Education interface adds a light classroom dashboard. Click the empty video area to open a recording or select a roster row to see the full seat description.
 
 ### Student review on macOS
 

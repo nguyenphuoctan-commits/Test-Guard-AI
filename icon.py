@@ -11,12 +11,11 @@ def ensure_icon():
     s = 256
     img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    d.rounded_rectangle((0, 0, s - 1, s - 1), radius=48, fill=(18, 32, 64, 255))
-    shield = [(128, 28), (212, 58), (204, 150), (128, 226), (52, 150), (44, 58)]
-    d.polygon(shield, fill=(255, 255, 255, 255))
-    d.polygon([(128, 48), (192, 72), (186, 142), (128, 202), (70, 142), (64, 72)], fill=(198, 40, 40, 255))
-    d.rounded_rectangle((116, 80, 140, 144), radius=8, fill="white")
-    d.ellipse((115, 154, 141, 180), fill="white")
+    d.rounded_rectangle((0, 0, 255, 255), radius=58, fill="#08796F")
+    d.polygon([(36,65),(128,32),(220,65),(210,158),(128,229),(46,158)], fill="#FFFFFF")
+    d.polygon([(60,86),(120,105),(120,178),(60,155)], fill="#193552")
+    d.polygon([(136,105),(196,86),(196,155),(136,178)], fill="#19A793")
+    d.polygon([(157,98),(174,93),(174,130),(165,124),(157,135)], fill="#FFBC55")
     img.save(png)
     img.save(ico, sizes=[(16, 16), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
     return png, ico
