@@ -1,0 +1,22 @@
+Video và chú giải chuyển thể theo CC BY-SA 4.0
+Rimsha Majeed (RM et al., 2026). ExamCheating_MultiV Video-Based Dataset: A Progressive Multi-Class Video Dataset for Offline Examination Cheating Detection. Kaggle, version 2.
+https://www.kaggle.com/datasets/rimmajeed/examcheating-multiv-video-based-dataset
+https://creativecommons.org/licenses/by-sa/4.0/
+
+Phong-thi.mp4 • Test Guard Demo 2.1
+Ghép các cảnh theo danh sách dưới đây, chuyển mã H.264 Full HD 10 fps, giữ tốc độ thực, bỏ âm thanh. Không chèn nhãn vào video. Khi chia sẻ lại, giữ ghi công và giấy phép CC BY-SA 4.0.
+00:00.0 – 00:11.2   V5/V5/DSC_0035.MOV
+00:11.2 – 00:22.4   V5/V5/DSC_0047.MOV
+00:22.4 – 00:34.9   V5/V5/DSC_0059.MOV
+00:34.9 – 00:40.5   V5/V5/DSC_0096.MOV
+00:40.5 – 00:47.5   V5/V5/DSC_0111.MOV
+00:47.5 – 00:57.0   V5/V5/DSC_0106.MOV
+00:57.0 – 01:08.9   V5/V5/DSC_0056.MOV
+01:08.9 – 01:17.6   V5/V5/DSC_0086.MOV
+01:17.6 – 01:26.3   V5/V5/DSC_0101.MOV
+01:26.3 – 01:37.4   V5/V5/DSC_0121.MOV
+01:37.4 – 01:47.5   V5/V5/DSC_0122.MOV
+01:47.5 – 01:53.3   V5/V5/DSC_0076.MOV
+01:53.3 – 02:04.3   V5/V5/DSC_0081.MOV
+02:04.3 – 02:16.5   V5/V5/DSC_0118.MOV
+02:16.5 – 02:25.2   V5/V5/DSC_0071.MOV
