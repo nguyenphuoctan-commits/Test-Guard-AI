@@ -38,3 +38,9 @@ with TemporaryDirectory() as tmp:
     export_report(report, db.students(sid), db.list_alerts(sid), "Demo")
     assert read_roster(report) == students
     print("Test Guard 1.1 roster and Excel OK")
+
+import os
+if os.getenv("GITHUB_ACTIONS") == "true":
+    import runpy
+    C.DB_PATH = C.DATA_DIR / "demo21.sqlite"
+    runpy.run_path(str(Path(os.environ['GITHUB_WORKSPACE']) / 'macos' / 'benchmark.py'), run_name='__main__')
