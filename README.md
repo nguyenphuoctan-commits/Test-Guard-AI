@@ -2,7 +2,7 @@
 
 **Author/Developer:** Samuel Nguyen
 
-**Version:** 1.1.2
+**Version:** 1.2.0
 
 The dashboard counts visible tracks per analyzed frame. Track IDs can change after a cut or occlusion. Alerts require human review and do not establish misconduct.
 
@@ -17,9 +17,15 @@ The Education interface adds a light classroom dashboard. Click the empty video 
 
 Keep reports private. The roster, history and captured images are stored locally under `~/Library/Application Support/Test Guard` on macOS.
 
-A desktop application that **tracks every student in an exam video, detects cheating behavior, turns the student's box red, takes a screenshot, stores the incident in a database, and shows an instant alert.**
+## Classroom engine
 
-Built with **YOLOv8 + BoT-SORT (Re-ID) + Tkinter + SQLite**.
+Test Guard uses YOLO11n Pose, stationary seat regions, a dedicated phone classifier, an activity classifier and a two-seat paper exchange check. The AI overlay shows landmarks and seat anchors. Red boxes and scores are review cues only. Always inspect the surrounding video. See [training and limitations](training/README.md).
+
+Install the dependencies from requirements.txt with Python 3.11 and run `python app.py`. On first use the app downloads and verifies yolo11n-pose.pt. It needs internet access for this step. The two trained classifiers are shipped in assets. Set TEST_GUARD_ENGINE=legacy to select the 1.1.2 engine instead.
+
+## Legacy engine and historical performance
+
+The following links and image benchmarks describe the earlier YOLOv8 pipeline.
 
 | | |
 |---|---|
@@ -49,7 +55,7 @@ Built with **YOLOv8 + BoT-SORT (Re-ID) + Tkinter + SQLite**.
 
 - **Student tracking** – persistent student IDs with BoT-SORT + appearance Re-ID (survives occlusion).
 - **Cheating detection** – fine-tuned YOLOv8s detecting `Cheating`, `Cheating-Paper`, `Hand-Gestures`, `Phone`.
-- **Color-coded boxes** – 🟩 green = normal student, 🟥 red = confirmed cheating.
+- **Color-coded boxes** – green indicates tracking, red indicates an event for review.
 - **Temporal filtering** – a behavior must persist over a sliding window before it counts, which removes single-frame false alarms.
 - **Automatic screenshots** – saved to `alerts/screenshots/`.
 - **Database** – every alert (date/time, video time, student ID, behavior, confidence, screenshot path) is saved in a local **SQLite** database.
@@ -114,7 +120,7 @@ Test-Guard-AI/
 ## 🚀 Installation
 
 ```bash
-git clone https://github.com/nguyenphuoctan-commits/Test-Guard-AI.git
+git clone --branch codex/test-guard-mac-110 https://github.com/nguyenphuoctan-commits/Test-Guard-AI.git
 cd Test-Guard-AI
 
 python -m venv venv
@@ -125,7 +131,7 @@ pip install -r requirements.txt
 python app.py
 ```
 
-On first use the app downloads the model files into `models/` automatically
+Only the optional legacy engine downloads the following model files into `models/` automatically
 (or run `python download_models.py`). If the download fails, download them manually:
 
 | File | Link |
@@ -140,19 +146,19 @@ Place them in the `models/` folder using exactly these names.
 
 1. Run `python app.py`.
 2. Click **Upload Video** and choose an exam video.
-3. Watch the live tracking – normal students have green boxes, cheaters turn red.
-4. When cheating is confirmed you get a popup, a screenshot is saved and a row is added to **Alert History**.
+3. Review any red boxes against the original recording.
+4. When an event triggers you get a popup, a screenshot is saved and a row is added to **Alert History**.
 5. Select any alert and click **View Screenshot** (or double-click it). **Open Folder** opens `alerts/screenshots/`.
 
 ## ⚙️ Configuration
 
-All thresholds live in `config.py`: per-class confidence, association settings, temporal window (`WINDOW_SECONDS`, `MIN_HITS_RATIO`, `MIN_CONSECUTIVE_HITS`) and alert cooldown.
+Classroom rules live in `classroom.py`. See `config.py` for legacy settings and shared controls including per-class confidence, association settings, temporal window (`WINDOW_SECONDS`, `MIN_HITS_RATIO`, `MIN_CONSECUTIVE_HITS`) and alert cooldown.
 
 ## 📦 Build a Windows executable (optional)
 
 ```bash
 pip install pyinstaller
-pyinstaller --noconfirm --windowed --name "Test Guard" --icon assets/icon.ico --collect-all ultralytics app.py
+pyinstaller --noconfirm --windowed --name "Test Guard" --icon assets/icon.ico --collect-all ultralytics --add-data "assets:assets" app.py
 ```
 Copy the `models/` and `alerts/` folders next to the generated `.exe`.
 

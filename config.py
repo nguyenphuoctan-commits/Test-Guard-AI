@@ -53,3 +53,9 @@ COOLDOWN_SECONDS = 2.0
 # Colors (BGR)
 GREEN = (0, 200, 0)
 RED = (0, 0, 255)
+
+# Version 1.2. Use TEST_GUARD_ENGINE=legacy for the original detector.
+CLASSROOM = os.environ.get('TEST_GUARD_ENGINE', 'classroom') != 'legacy'
+POSE_MODEL = MODELS_DIR / "yolo11n-pose.pt"
+POSE_URL = "https://github.com/ultralytics/assets/releases/download/v8.3.0/yolo11n-pose.pt"
+POSE_SHA256 = "869e83fcdffdc7371fa4e34cd8e51c838cc729571d1635e5141e3075e9319dc0"

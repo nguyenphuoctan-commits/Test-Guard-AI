@@ -182,10 +182,10 @@ class App:
         tf = ttk.Frame(hdr, style="Card.TFrame")
         tf.pack(side="left", padx=14)
         ttk.Label(tf, text=APP_NAME, style="Title.TLabel").pack(anchor="w")
-        ttk.Label(tf, text="Exam monitoring  /  Classroom review", style="Muted.TLabel").pack(anchor="w")
+        ttk.Label(tf, text="Exam monitoring  /  Seat review", style="Muted.TLabel").pack(anchor="w")
         self.pill = tk.Label(hdr, text="●  Ready", bg="#E2F6F0", fg=ACCENT, font=(FONT, 10, "bold"), padx=16, pady=7)
         self.pill.pack(side="right")
-        ttk.Label(hdr, text=f"v1.1.2   •   Author/Developer: {__author__}", style="Muted.TLabel").pack(
+        ttk.Label(hdr, text=f"v1.2.0   •   Author/Developer: {__author__}", style="Muted.TLabel").pack(
             side="right", padx=16
         )
 
@@ -207,7 +207,7 @@ class App:
         ]
         for b in self.seg_buttons:
             b.pack(side="left", padx=1)
-        ttk.Checkbutton(bar, text="Show raw detections", variable=self.show_raw,
+        ttk.Checkbutton(bar, text="Show AI overlay", variable=self.show_raw,
                         style="Card.TCheckbutton").pack(side="right")
 
         # ----- body

@@ -22,11 +22,8 @@ def digest(path):
 def benchmark(video, roster):
     print("DEMO21", platform.platform(), torch.__version__, digest(video), flush=True)
     ensure_models()
-    for path, expected in zip((C.CHEAT_MODEL, C.PERSON_MODEL, C.TRACKER_YAML), (
-        'd331d345effb8acf43c510f9d4bd65133382c105104b71f65bcfaa90a52c16b4',
-        'f59b3d833e2ff32e194b5bb8e08d211dc7c5bdf144b90d2c8412c47ccfc83b36',
-        '0ddaf6a710134738eaf0924306262bcebc32ae286dc92c0933f7d470110d9a93')):
-        assert digest(path) == expected, path.name
+    assert C.CLASSROOM and digest(C.POSE_MODEL) == C.POSE_SHA256
+    print("MODELS", *(digest(C.ASSETS_DIR / f) for f in ("phone.npz","action.npz")), flush=True)
     torch.set_num_threads(2)
     tu.NUM_THREADS = 2
     cv2.setNumThreads(1)
@@ -47,6 +44,7 @@ def benchmark(video, roster):
 
     def alert(info):
         evt = [info[k] for k in ('frame_number','student_id','behavior','confidence','video_time')]
+        print("TARGET", info.get("review_box"), flush=True)
         shot = cv2.imread(info["screenshot_path"])
         # Find the annotated red boxes to review position independently of track ID.
         mask = cv2.inRange(shot, (0,0,180), (65,65,255))

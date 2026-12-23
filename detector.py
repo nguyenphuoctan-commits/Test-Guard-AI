@@ -113,6 +113,12 @@ class CheatingDetector:
         if self.cheat_model is not None:
             return
         from ultralytics import YOLO
+        if C.CLASSROOM:
+            from classroom import ReviewModels, LABELS
+            self.review_models = ReviewModels()
+            self.suspicious = list(LABELS[1:]) + ["Paper exchange"]
+            self.cheat_model = YOLO(str(C.POSE_MODEL))
+            return
         self.cheat_model = YOLO(str(C.CHEAT_MODEL))
         self.names = [str(self.cheat_model.names[i]) for i in sorted(self.cheat_model.names)]
         self.suspicious = [n for n in self.names if not is_normal(n)]
@@ -122,7 +128,11 @@ class CheatingDetector:
         If out_path is given the annotated video is written there. Returns the saved path or None."""
         from ultralytics import YOLO
         self.load()
-        person_model = YOLO(str(C.PERSON_MODEL))  # fresh instance => fresh tracker state
+        if C.CLASSROOM:
+            from classroom import Classroom
+            room = Classroom(self.review_models)
+        else:
+            person_model = YOLO(str(C.PERSON_MODEL))  # new tracker per session
 
         cap = cv2.VideoCapture(str(video_path))
         if not cap.isOpened():
@@ -144,44 +154,50 @@ class CheatingDetector:
                     break
                 frame_no += 1
 
-                # --- A. person tracking (BoT-SORT + Re-ID) ---
-                pres = person_model.track(frame, classes=[0], conf=C.PERSON_CONF,
-                                          imgsz=max(C.IMG_SIZE, min(C.PERSON_IMG_SIZE, max(frame.shape[:2]))),
-                                          tracker=str(C.TRACKER_YAML), persist=True, verbose=False)
-                p_boxes, p_ids = [], []
-                if pres and pres[0].boxes is not None and pres[0].boxes.id is not None:
-                    p_boxes = list(pres[0].boxes.xyxy.cpu().numpy())
-                    p_ids = pres[0].boxes.id.int().cpu().tolist()
-                    first_seen = []
-                    h, w = frame.shape[:2]
-                    for tid, box in zip(p_ids, p_boxes):
-                        if tid not in students:
-                            x1, y1, x2, y2 = map(float, box)
-                            first_seen.append((tid, (x1+x2)/(2*w), (y1+y2)/(2*h)))
-                            students[tid] = StudentState(self.suspicious, window)
+                if C.CLASSROOM:
+                    result = self.cheat_model.predict(frame, imgsz=C.PERSON_IMG_SIZE,
+                                                      conf=.25, verbose=False)[0]
+                    n = len(result.boxes)
+                    poses = np.hstack((result.boxes.data.cpu().numpy()[:, :5],
+                                       result.keypoints.data.cpu().numpy().reshape(n, 51)))
+                    p_boxes, p_ids, frame_beh = room.analyze(frame, poses, show_raw)
+                else:
+                    # --- A. person tracking (BoT-SORT + Re-ID) ---
+                    pres = person_model.track(frame, classes=[0], conf=C.PERSON_CONF,
+                                              imgsz=max(C.IMG_SIZE, min(C.PERSON_IMG_SIZE, max(frame.shape[:2]))),
+                                              tracker=str(C.TRACKER_YAML), persist=True, verbose=False)
+                    p_boxes, p_ids = [], []
+                    if pres and pres[0].boxes is not None and pres[0].boxes.id is not None:
+                        p_boxes = list(pres[0].boxes.xyxy.cpu().numpy())
+                        p_ids = pres[0].boxes.id.int().cpu().tolist()
+                    # --- B. cheating detection ---
+                    cres = self.cheat_model.predict(frame, conf=BASE_PREDICT_CONF, imgsz=C.IMG_SIZE, verbose=False)
+                    frame_beh = {tid: {} for tid in p_ids}
+                    if cres and cres[0].boxes is not None:
+                        for box, cls, conf in zip(cres[0].boxes.xyxy.cpu().numpy(),
+                                                  cres[0].boxes.cls.int().cpu().tolist(),
+                                                  cres[0].boxes.conf.cpu().tolist()):
+                            name = str(self.cheat_model.names[cls])
+                            if is_normal(name) or conf < THRESHOLDS.get(normalize(name), C.DEFAULT_CHEAT_CONF):
+                                continue
+                            tid = associate(box, p_boxes, p_ids)
+                            if tid is not None:
+                                frame_beh[tid][name] = max(frame_beh[tid].get(name, 0.0), float(conf))
+                            if show_raw:
+                                x1, y1, x2, y2 = map(int, box)
+                                cv2.rectangle(frame, (x1, y1), (x2, y2), (0, 165, 255), 1)
+                                cv2.putText(frame, f"{name} {conf:.2f}", (x1, max(y1 - 6, 15)),
+                                            cv2.FONT_HERSHEY_SIMPLEX, 0.45, (0, 165, 255), 1)
 
-                    if on_tracks and first_seen:
-                        on_tracks(first_seen)
-
-                # --- B. cheating detection ---
-                cres = self.cheat_model.predict(frame, conf=BASE_PREDICT_CONF, imgsz=C.IMG_SIZE, verbose=False)
-                frame_beh = {tid: {} for tid in p_ids}
-                if cres and cres[0].boxes is not None:
-                    for box, cls, conf in zip(cres[0].boxes.xyxy.cpu().numpy(),
-                                              cres[0].boxes.cls.int().cpu().tolist(),
-                                              cres[0].boxes.conf.cpu().tolist()):
-                        name = str(self.cheat_model.names[cls])
-                        if is_normal(name) or conf < THRESHOLDS.get(normalize(name), C.DEFAULT_CHEAT_CONF):
-                            continue
-                        tid = associate(box, p_boxes, p_ids)
-                        if tid is not None:
-                            frame_beh[tid][name] = max(frame_beh[tid].get(name, 0.0), float(conf))
-                        if show_raw:
-                            x1, y1, x2, y2 = map(int, box)
-                            cv2.rectangle(frame, (x1, y1), (x2, y2), (0, 165, 255), 1)
-                            cv2.putText(frame, f"{name} {conf:.2f}", (x1, max(y1 - 6, 15)),
-                                        cv2.FONT_HERSHEY_SIMPLEX, 0.45, (0, 165, 255), 1)
-
+                first_seen = []
+                h, w = frame.shape[:2]
+                for tid, box in zip(p_ids, p_boxes):
+                    if tid not in students:
+                        x1, y1, x2, y2 = map(float, box)
+                        first_seen.append((tid, (x1+x2)/(2*w), (y1+y2)/(2*h)))
+                        students[tid] = StudentState(self.suspicious, window)
+                if on_tracks and first_seen:
+                    on_tracks(first_seen)
                 # --- C/D. temporal history + confirmation ---
                 new_incidents = []
                 for tid in p_ids:
@@ -194,12 +210,12 @@ class CheatingDetector:
                             new_incidents.append((tid, b, max(vals)))
                             st.last_alert[b] = frame_no
 
-                # --- E. draw: RED = cheating, GREEN = normal ---
+                # Red boxes mark observations for review.
                 for pb, tid in zip(p_boxes, p_ids):
                     x1, y1, x2, y2 = map(int, pb)
                     conf_set = students[tid].confirmed
                     color = C.RED if conf_set else C.GREEN
-                    label = f"ID:{tid} | " + (", ".join(sorted(conf_set)) if conf_set else "Normal")
+                    label = f"ID:{tid} | " + (", ".join(sorted(conf_set)) if conf_set else "Tracked")
                     cv2.rectangle(frame, (x1, y1), (x2, y2), color, 2)
                     cv2.putText(frame, label, (x1, max(y1 - 10, 20)),
                                 cv2.FONT_HERSHEY_SIMPLEX, 0.55, color, 2)
@@ -219,6 +235,7 @@ class CheatingDetector:
                         "video_name": video_name,
                         "video_time": f"{int(secs // 60):02d}:{int(secs % 60):02d}",
                         "frame_number": frame_no,
+                        "review_box": list(map(int, p_boxes[p_ids.index(tid)])),
                         "student_id": tid,
                         "behavior": behavior,
                         "confidence": conf,

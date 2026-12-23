@@ -25,7 +25,7 @@ shutil.copytree(packages, res / "packages", symlinks=True,
 Image.open(src / "assets/icon.png").save(res / "TestGuard.icns")
 info = dict(CFBundleName="Test Guard", CFBundleDisplayName="Test Guard",
             CFBundleIdentifier="com.nguyenphuoctan.testguard",
-            CFBundleVersion="4", CFBundleShortVersionString="1.1.2",
+            CFBundleVersion="5", CFBundleShortVersionString="1.2.0",
             CFBundlePackageType="APPL", CFBundleExecutable="TestGuard",
             CFBundleIconFile="TestGuard.icns", LSMinimumSystemVersion="14.0",
             NSHighResolutionCapable=True)

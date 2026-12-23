@@ -1,0 +1,10 @@
+clips 40 9
+train incl mirrors [730 164  86 174 386] validation [64 17  4 14 33]
+('Neutral', 'Head turn', 'Hand signal', 'Paper handling', 'Phone')
+[[62  1  0  0  1]
+ [ 0  7  7  3  0]
+ [ 0  0  3  0  1]
+ [ 7  0  0  7  0]
+ [ 0  0  0  0 33]]
+phone binary [[99  0]
+ [ 8 25]]
