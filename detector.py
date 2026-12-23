@@ -79,6 +79,28 @@ class StudentState:
         self.conf = {b: deque(maxlen=window) for b in behaviors}
         self.confirmed = set()
         self.last_alert = {b: -10**9 for b in behaviors}
+        self.last_seen = 0
+        self.window = window
+
+    def observe(self, frame_no, detections):
+        # A missed track breaks consecutive hits. Age evidence by video time,
+        # including gaps where the tracker returned no box for this person.
+        gap = min(self.window, frame_no - self.last_seen - 1) if self.last_seen else 0
+        for behavior, history in self.hist.items():
+            scores = self.conf[behavior]
+            if gap:
+                history.extend([0] * gap)
+                scores.extend([0.0] * gap)
+                if not confirmed(history):
+                    self.confirmed.discard(behavior)
+            score = detections.get(behavior, 0.0)
+            history.append(int(score > 0))
+            scores.append(score)
+        self.last_seen = frame_no
+        current = {b for b, history in self.hist.items() if confirmed(history)}
+        new = current - self.confirmed
+        self.confirmed = current
+        return new
 
 
 class CheatingDetector:
@@ -123,7 +145,8 @@ class CheatingDetector:
                 frame_no += 1
 
                 # --- A. person tracking (BoT-SORT + Re-ID) ---
-                pres = person_model.track(frame, classes=[0], conf=C.PERSON_CONF, imgsz=C.IMG_SIZE,
+                pres = person_model.track(frame, classes=[0], conf=C.PERSON_CONF,
+                                          imgsz=max(C.IMG_SIZE, min(C.PERSON_IMG_SIZE, max(frame.shape[:2]))),
                                           tracker=str(C.TRACKER_YAML), persist=True, verbose=False)
                 p_boxes, p_ids = [], []
                 if pres and pres[0].boxes is not None and pres[0].boxes.id is not None:
@@ -163,19 +186,13 @@ class CheatingDetector:
                 new_incidents = []
                 for tid in p_ids:
                     st = students[tid]
-                    for b in self.suspicious:
-                        c = frame_beh[tid].get(b, 0.0)
-                        st.hist[b].append(1 if c > 0 else 0)
-                        st.conf[b].append(c)
-                    now_conf = {b for b in self.suspicious if confirmed(st.hist[b])}
-                    for b in now_conf - st.confirmed:
+                    for b in st.observe(frame_no, frame_beh[tid]):
                         if frame_no - st.last_alert[b] < cooldown:
                             continue
                         vals = [c for c in st.conf[b] if c > 0]
                         if vals:
                             new_incidents.append((tid, b, max(vals)))
                             st.last_alert[b] = frame_no
-                    st.confirmed = now_conf
 
                 # --- E. draw: RED = cheating, GREEN = normal ---
                 for pb, tid in zip(p_boxes, p_ids):
@@ -195,7 +212,7 @@ class CheatingDetector:
                     C.SCREENSHOTS_DIR.mkdir(parents=True, exist_ok=True)
                     if not cv2.imwrite(str(shot), frame):
                         continue
-                    secs = frame_no / fps
+                    secs = (frame_no - 1) / fps
                     on_alert({
                         "event_time": now.strftime("%Y-%m-%d %H:%M:%S"),
                         "clock": now.strftime("%I:%M %p"),

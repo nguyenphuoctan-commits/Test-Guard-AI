@@ -2,7 +2,9 @@
 
 **Author/Developer:** Samuel Nguyen
 
-**Version:** 1.1.1
+**Version:** 1.1.2
+
+The dashboard counts visible tracks per analyzed frame. Track IDs can change after a cut or occlusion. Alerts require human review and do not establish misconduct.
 
 The Education interface adds a light classroom dashboard. Click the empty video area to open a recording or select a roster row to see the full seat description.
 

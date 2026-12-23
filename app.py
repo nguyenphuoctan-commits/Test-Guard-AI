@@ -185,7 +185,7 @@ class App:
         ttk.Label(tf, text="Exam monitoring  /  Classroom review", style="Muted.TLabel").pack(anchor="w")
         self.pill = tk.Label(hdr, text="●  Ready", bg="#E2F6F0", fg=ACCENT, font=(FONT, 10, "bold"), padx=16, pady=7)
         self.pill.pack(side="right")
-        ttk.Label(hdr, text=f"v1.1.1   •   Author/Developer: {__author__}", style="Muted.TLabel").pack(
+        ttk.Label(hdr, text=f"v1.1.2   •   Author/Developer: {__author__}", style="Muted.TLabel").pack(
             side="right", padx=16
         )
 
@@ -290,7 +290,7 @@ class App:
     def _build_right(self, right):
         stats = ttk.Frame(right)
         stats.pack(fill="x")
-        self.stat_students = self._stat_card(stats, 0, "Students tracked", ACCENT)
+        self.stat_students = self._stat_card(stats, 0, "Visible in frame", ACCENT)
         self.stat_flagged = self._stat_card(stats, 1, "Flagged now", DANGER)
         self.stat_alerts = self._stat_card(stats, 2, "Video alerts", WARN)
 
@@ -694,7 +694,7 @@ class App:
         if frame is not None:
             self._frame = frame
             self._render()
-        self.stat_students.config(text=str(stats["unique"]))
+        self.stat_students.config(text=str(stats["visible"]))
         self.stat_flagged.config(text=str(stats["flagged"]))
         if total:
             pct = 100.0 * idx / total

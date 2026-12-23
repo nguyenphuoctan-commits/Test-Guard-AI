@@ -35,6 +35,7 @@ CLASS_CONF_THRESHOLDS = {
 }
 PERSON_CONF = 0.50
 IMG_SIZE = 640
+PERSON_IMG_SIZE = 960  # Preserve distant students in HD recordings.
 
 # Association (cheat box -> student box)
 MIN_CONTAINMENT = 0.10
