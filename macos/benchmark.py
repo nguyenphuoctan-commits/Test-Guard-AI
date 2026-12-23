@@ -90,6 +90,14 @@ def check_tables(app, data, tracks, events):
     app.refresh_students()
     expected = {}
     for (code, name, seat), (x, y) in zip(data, pins):
+        # Right-side pins mark heads, not box centers. Verify lateral
+        # position and front-to-back row order independently of box height.
+        if code in ("HV11", "HV12", "HV13", "HV14"):
+            right = sorted(((v, u, t) for t, u, v in tracks if u > .61 and v < .65), reverse=True)
+            assert len(right) == 4
+            v, u, t = right[int(code[2:]) - 11]
+            assert abs(u * 760 - x) < 22 and 0 < v * 428 - y < 70
+            y = v * 428
         dist, tid = min((((u*760-x)**2 + (v*428-y)**2)**.5, t) for t,u,v in tracks)
         assert dist < 30 and tid not in expected, (code, dist, tid)
         expected[tid] = name
