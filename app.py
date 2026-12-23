@@ -14,6 +14,7 @@ import cv2
 from PIL import Image, ImageTk
 
 import config as C
+import demo_seats
 from database import AlertDB
 from roster import read_roster, export_report
 from detector import CheatingDetector
@@ -49,6 +50,7 @@ class App:
         self._set_icon()
 
         self.db = AlertDB()
+        self.active_demo = False
         self.active_session = next((r[0] for r in self.db.sessions()), 0)
         self.session = self.active_session if self.active_session or not self.db.list_alerts(-1) else -1
         self.detector = CheatingDetector()
@@ -185,7 +187,7 @@ class App:
         ttk.Label(tf, text="Exam monitoring  /  Seat review", style="Muted.TLabel").pack(anchor="w")
         self.pill = tk.Label(hdr, text="●  Ready", bg="#E2F6F0", fg=ACCENT, font=(FONT, 10, "bold"), padx=16, pady=7)
         self.pill.pack(side="right")
-        ttk.Label(hdr, text=f"v1.2.0   •   Author/Developer: {__author__}", style="Muted.TLabel").pack(
+        ttk.Label(hdr, text=f"v1.2.1   •   Author/Developer: {__author__}", style="Muted.TLabel").pack(
             side="right", padx=16
         )
 
@@ -361,6 +363,8 @@ class App:
                    command=self.assign_student).pack(side="left")
         ttk.Button(buttons, text="Unassign", style="Ghost.TButton",
                    command=self.unassign).pack(side="left", padx=8)
+        self.demo_button = ttk.Button(buttons, text="Auto-assign demo", style="Small.TButton",
+                                      command=self.assign_demo)
         table = self.student_tree = ttk.Treeview(panel, columns=("code","name","seat","track","alerts"),
                                                show="headings", selectmode="browse", height=5)
         for col, title, width in zip(table["columns"], ["Code","Student","Seat","Track","Alerts"],
@@ -408,6 +412,12 @@ class App:
         self.history_tab.configure(style="Small.TButton" if students else "Tab.TButton")
         self.student_tab.configure(style="Tab.TButton" if students else "Small.TButton")
 
+    def assign_demo(self):
+        count = self.db.match_saved_demo(self.session)
+        self.refresh_students()
+        self.refresh_history()
+        self.status.set(f"Demo 2.1  •  {count} seats assigned. Existing assignments preserved.")
+
     def refresh_students(self):
         tree = self.student_tree
         selected = tree.selection()
@@ -421,6 +431,13 @@ class App:
             tree.selection_set(selected[0])
         assigned = sum(s["track"] is not None for s in students)
         hint = f"{assigned} of {len(students)} assigned  •  Select a student and match the track by seat."
+        if len(students) == 14 and assigned < 14 and self.db.match_saved_demo(self.session, preview=True):
+            self.demo_button.pack(side="left")
+            hint = f"{assigned}/14 assigned  •  Auto-assign demo fills empty seats only."
+        else:
+            self.demo_button.pack_forget()
+        if assigned == 14 and demo_seats.matches((s["code"],s["name"],s["seat"]) for s in students):
+            hint = "Demo 2.1  •  14/14 assigned by seat  •  Simulated names"
         if self.session == -1:
             hint = "Version 1.0 alerts have no session information. Select another session to assign students."
         elif not students:
@@ -597,10 +614,11 @@ class App:
     def start_processing(self, path):
         self.close_playback()
         previous = max(0, self.session)
-        if previous and self.db.students(0) and messagebox.askyesno(
+        self.active_demo = demo_seats.is_demo(path)
+        if not self.active_demo and previous and self.db.students(0) and messagebox.askyesno(
                 "Student List", "Use the prepared roster for this video instead of the selected session’s list?"):
             previous = 0
-        self.session = self.active_session = self.db.start_session(Path(path).name, previous)
+        self.session = self.active_session = self.db.start_session(Path(path).name, previous, demo=self.active_demo)
         self.load_sessions()
         self.refresh_history()
         self.stop_event = threading.Event()
@@ -631,6 +649,10 @@ class App:
         self.stop_event.set()
         self.status.set("Stopping…")
 
+    def _save_tracks(self, tracks):
+        if self.db.save_tracks(self.active_session, tracks, demo=self.active_demo):
+            self.q.put(("assigned", self.active_session))
+
     def _work(self, path, raw, mode):
         try:
             self.q.put(("status", "Checking / downloading models…"))
@@ -644,7 +666,7 @@ class App:
             saved = self.detector.run(
                 path, lambda f, i, t, s: self._on_frame(f, i, t, s, mode),
                 self._on_alert, self.stop_event, raw, str(out),
-                on_tracks=lambda tracks: self.db.save_tracks(self.active_session, tracks))
+                on_tracks=self._save_tracks)
             self.q.put(("done", saved))
         except Exception as e:
             self.q.put(("error", str(e)))
@@ -666,6 +688,9 @@ class App:
                 kind, data = self.q.get_nowait()
                 if kind == "frame":
                     last = data
+                elif kind == "assigned" and data == self.session:
+                    self.refresh_students()
+                    self.refresh_history()
                 elif kind == "status":
                     self.status.set(data)
                 elif kind == "alert":

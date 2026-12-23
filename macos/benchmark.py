@@ -32,8 +32,7 @@ def benchmark(video, roster):
     app = App(root)
     data = read_roster(roster)
     assert len(data) == 14
-    app.db.replace_students(0, data)
-    app.session = app.active_session = app.db.start_session(video.name, 0)
+    print('ARCH', platform.machine(), flush=True)
     start = time.monotonic()
     counts = []
     events = []
@@ -56,23 +55,56 @@ def benchmark(video, roster):
     original = app._on_alert
     app._on_frame = lambda f,i,t,s,mode: progress(f,i,t,s)
     app._on_alert = alert
-    app._work(str(video), False, 'offline')
+    app.mode.set('offline')
+    app.start_processing(str(video))
+    assert app.active_demo
+    app.worker.join()
+    done = False
     while not app.q.empty():
         kind, arg = app.q.get()
         if kind == 'error':
             raise RuntimeError(arg)
         if kind == 'done':
+            done = True
             assert arg
             cap = cv2.VideoCapture(str(arg))
             assert int(cap.get(7)) == 1452
             cap.release()
-    assert len(counts) == 1452
+    assert done and events and len(counts) == 1452
     assert len(app.db.list_alerts(app.session)) == len(events)
     tracks = app.db.tracks(app.session)
+    assert len([s for s in app.db.students(app.session) if s["track"] is not None]) == 14
+    assert all(r["name"] for r in app.db.list_alerts(app.session))
     print("TRACKS", json.dumps([list(t) for t in tracks]), flush=True)
+    check_tables(app, data, tracks, events)
     print("RESULT", len(counts), max(counts), sum(counts)/len(counts), len(events), flush=True)
     app.on_close()
 
+
+
+def check_tables(app, data, tracks, events):
+    # Independent references from Demo 2.1 Doi-chieu.html, 760 x 428.
+    pins = [(122,351),(516,314),(137,225),(440,202),(169,151),(400,143),
+            (185,98),(385,104),(202,71),(360,63),(635,189),(582,118),(530,85),(490,54)]
+    assert len(tracks) == len(pins) == len(data) == 14
+    app.refresh_students()
+    expected = {}
+    for (code, name, seat), (x, y) in zip(data, pins):
+        dist, tid = min((((u*760-x)**2 + (v*428-y)**2)**.5, t) for t,u,v in tracks)
+        assert dist < 30 and tid not in expected, (code, dist, tid)
+        expected[tid] = name
+        row = app.student_tree.item(code, 'values')
+        assert tuple(row[:4]) == (code, name, seat, str(tid)), row
+        print('SEAT', code, tid, name, row[4], flush=True)
+    app.show_panel(False)
+    app.refresh_history()
+    rows = [app.tree.item(i, 'values') for i in app.tree.get_children()]
+    assert len(rows) == len(events) > 0
+    for row, event in zip(rows, reversed(events)):
+        frame, tid, behavior = event[:3]
+        assert row[2] == f"{expected[tid]} · {tid}" and row[3] == behavior, (row, event)
+        print('HISTORY', frame, row[2], behavior, flush=True)
+    print('VERIFIED', len(expected), len(rows), len(set(e[1] for e in events)), flush=True)
 
 
 def assemble():

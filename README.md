@@ -2,7 +2,13 @@
 
 **Author/Developer:** Samuel Nguyen
 
-**Version:** 1.2.0
+**Version:** 1.2.1
+
+### Demo 2.1
+
+Open the original Phong-thi.mp4 with Upload Video. Its SHA-256 selects the bundled 14-seat roster automatically. Names are fictional seat labels. The app matches each first track position to the demo seating plan, independently of track order. A prepared roster stays available for the next recording.
+
+For existing Phong-thi.mp4 sessions with the original student list and all 14 matching positions, choose Student List → Auto-assign demo. Existing assignments are preserved. Check uncertain positions manually using Assign Student.
 
 The dashboard counts visible tracks per analyzed frame. Track IDs can change after a cut or occlusion. Alerts require human review and do not establish misconduct.
 

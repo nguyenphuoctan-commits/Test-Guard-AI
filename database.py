@@ -2,6 +2,7 @@
 import sqlite3
 
 import config as C
+import demo_seats
 
 
 class AlertDB:
@@ -54,9 +55,16 @@ class AlertDB:
         with self._conn() as c:
             return c.execute("SELECT id, video, started FROM sessions ORDER BY id DESC").fetchall()
 
-    def start_session(self, video, previous):
+    def start_session(self, video, previous, demo=False):
         with self._conn() as c:
             sid = c.execute("INSERT INTO sessions(video) VALUES (?)", (video,)).lastrowid
+            if demo:
+                c.executemany("INSERT INTO students(session,code,name,seat) VALUES (?,?,?,?)",
+                              ((sid, *row) for row in demo_seats.roster()))
+                return sid
+            if previous and demo_seats.matches(c.execute(
+                    "SELECT code,name,seat FROM students WHERE session=?", (previous,))):
+                return sid
             c.execute("""INSERT INTO students(session,code,name,seat)
                          SELECT ?,code,name,seat FROM students WHERE session=?""", (sid, previous))
             if not previous:
@@ -69,10 +77,39 @@ class AlertDB:
             c.executemany("INSERT INTO students(session,code,name,seat) VALUES (?,?,?,?)",
                           ((sid, *row) for row in roster))
 
-    def save_tracks(self, sid, tracks):
+    def save_tracks(self, sid, tracks, demo=False):
         with self._conn() as c:
             c.executemany("INSERT OR IGNORE INTO tracks VALUES (?,?,?,?)",
                           ((sid, *t) for t in tracks))
+            if demo:
+                return self._match_demo(c, sid, {t[0] for t in tracks})
+            return 0
+
+    def _match_demo(self, c, sid, new_ids=None, preview=False):
+        if sid <= 0 or not demo_seats.matches(c.execute(
+                "SELECT code,name,seat FROM students WHERE session=?", (sid,))):
+            return 0
+        tracks = c.execute("SELECT track,x,y FROM tracks WHERE session=?", (sid,)).fetchall()
+        pairs = demo_seats.seats(tracks)
+        if new_ids is None:
+            # Old databases only retained the basename. Require the complete seat map.
+            if len(pairs) != 14 or len(tracks) != 14 or not c.execute(
+                    "SELECT 1 FROM sessions WHERE id=? AND video='Phong-thi.mp4'", (sid,)).fetchone():
+                return 0
+            if preview:
+                return len(pairs)
+        changed = 0
+        for code, tid in pairs.items():
+            if new_ids is None or tid in new_ids:
+                changed += c.execute("""UPDATE OR IGNORE students SET track=?
+                    WHERE session=? AND code=? AND track IS NULL""", (tid, sid, code)).rowcount
+        return changed
+
+    def match_saved_demo(self, sid, preview=False):
+        with self._conn() as c:
+            if not preview:
+                c.execute("BEGIN IMMEDIATE")
+            return self._match_demo(c, sid, preview=preview)
 
     def tracks(self, sid):
         with self._conn() as c:
