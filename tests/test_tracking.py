@@ -25,3 +25,11 @@ class TrackingTests(unittest.TestCase):
             self.assertFalse(self.hit(i))
             self.assertFalse(self.state.confirmed)
         self.assertEqual(self.hit(53), {"Phone"})
+
+    def test_exchange_needs_consecutive_pair_evidence(self):
+        st = StudentState(["Paper exchange"], 12)
+        event = {"Paper exchange": .8}
+        self.assertFalse(st.observe(1, event))
+        self.assertFalse(st.observe(4, event))
+        self.assertEqual(st.observe(5, event), set(event))
+        self.assertFalse(st.observe(6, event))

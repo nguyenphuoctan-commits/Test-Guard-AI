@@ -73,6 +73,14 @@ def confirmed(history):
     return sum(history) >= required and longest_streak(history) >= C.MIN_CONSECUTIVE_HITS
 
 
+def sustained(behavior, history):
+    # Exchanges can last only a fraction of a second and require evidence
+    # from two tracked people plus a paper-like region in the same frames.
+    if behavior == "Paper exchange":
+        return len(history) >= 2 and bool(history[-1] and history[-2])
+    return confirmed(history)
+
+
 class StudentState:
     def __init__(self, behaviors, window):
         self.hist = {b: deque(maxlen=window) for b in behaviors}
@@ -91,13 +99,13 @@ class StudentState:
             if gap:
                 history.extend([0] * gap)
                 scores.extend([0.0] * gap)
-                if not confirmed(history):
+                if not sustained(behavior, history):
                     self.confirmed.discard(behavior)
             score = detections.get(behavior, 0.0)
             history.append(int(score > 0))
             scores.append(score)
         self.last_seen = frame_no
-        current = {b for b, history in self.hist.items() if confirmed(history)}
+        current = {b for b, history in self.hist.items() if sustained(b, history)}
         new = current - self.confirmed
         self.confirmed = current
         return new

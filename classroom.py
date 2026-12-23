@@ -133,7 +133,7 @@ def paper_links(im, people):
         for b in people[i+1:]:
             width = (a.scale+b.scale)/2
             distance = np.linalg.norm(a.center-b.center)/width
-            if not 1.25 < distance < 5.5:
+            if not 1.25 < distance < 7.5:
                 continue
             for u in (9,10):
                 if a.score[u] < .35:
@@ -144,17 +144,17 @@ def paper_links(im, people):
                         continue
                     B = b.joints[v,:2]
                     gap = np.linalg.norm(A-B)/width
-                    if gap > 1.15:
+                    if gap > 2.5 or (gap > 1.15 and min(np.linalg.norm(a.xy[u]), np.linalg.norm(b.xy[v])) < 1.35):
                         continue
                     # Both wrists should be closer to the opposite seat than their shoulders.
                     if max(np.linalg.norm(A-b.center),np.linalg.norm(B-a.center)) > (distance-.30)*width:
                         continue
                     if max(np.linalg.norm(a.xy[u]),np.linalg.norm(b.xy[v])) < 1.05:
                         continue
-                    patch = a.patch(im, ((A+B)/2-a.center)/a.scale, .49*width/a.scale,48)
+                    patch = a.patch(im, ((A+B)/2-a.center)/a.scale, max(.49, gap*.48)*width/a.scale,48)
                     white = (patch.min(axis=2)>150) & (np.ptp(patch,axis=2)<55)
                     if white.mean() > .065:
-                        score = min(.98, .55+.35*float(white.mean())+.10*(1-gap))
+                        score = min(.98, .55+.35*float(white.mean())+.10*max(0,1-gap))
                         result[a.tid] = result[b.tid] = score
     return result
 
